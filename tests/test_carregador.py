@@ -36,3 +36,12 @@ def test_arquivos_ruins_sao_ignorados(tmp_path):
 def test_pasta_inexistente(tmp_path):
     algoritmos, avisos = carregar_algoritmos(tmp_path / "nada")
     assert algoritmos == [] and len(avisos) == 1
+
+def test_nome_que_nao_e_texto_e_ignorado(tmp_path):
+    base = ("from simulador.algoritmo import Algoritmo\n"
+            "class A(Algoritmo):\n    nome = {}\n"
+            "    def escolher(self, p, t, e): return p[0]\n")
+    (tmp_path / "numero.py").write_text(base.format("5"))
+    (tmp_path / "espacos.py").write_text(base.format("'  '"))
+    algoritmos, avisos = carregar_algoritmos(tmp_path)
+    assert algoritmos == [] and len(avisos) == 2

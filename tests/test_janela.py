@@ -1,5 +1,7 @@
 import pytest
+from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
+from PyQt5.QtWidgets import QApplication, QLineEdit
 from algoritmos.edf import EDF
 from interface.janela import Janela, Modo
 from simulador.algoritmo import Algoritmo
@@ -91,3 +93,29 @@ def test_falha_do_algoritmo(app):
 def test_sem_algoritmos_mostra_aviso(app):
     j = criar(BOM, [], ["x.py: erro"])
     assert not j.botao_iniciar.isEnabled() and "x.py" in j.rotulo_avisos.text()
+
+def test_espaco_depois_do_fim_nao_apaga_o_resultado(app):
+    j = criar([(2, 4, 4), (2, 4, 4)])
+    j.show()
+    assert QTest.qWaitForWindowActive(j)
+    j.botao_passo.setFocus()
+    for _ in range(6):   # a simulação termina no quarto passo
+        QTest.keyClick(QApplication.focusWidget(), Qt.Key_Space)
+    assert j.modo is Modo.ENCERRADA
+    assert j.rotulo_veredito.text().startswith("ESCALONÁVEL")
+
+@pytest.mark.parametrize("nome", ["botao_iniciar", "botao_passo", "botao_resultado"])
+def test_edicao_recusada_ao_clicar_nao_inicia_a_simulacao(app, nome):
+    j = criar(BOM)
+    j.show()
+    assert QTest.qWaitForWindowActive(j)
+    j.tabela.edit(j.modelo.index(2, 1))
+    editor = j.tabela.findChild(QLineEdit)
+    editor.setFocus()
+    editor.selectAll()
+    QTest.keyClicks(editor, "3.5")
+    QTest.mouseClick(getattr(j, nome), Qt.LeftButton)
+    assert j.modo is Modo.CADASTRO and j.simulacao is None
+    assert j.rotulo_erro.isVisible() and "inteiro" in j.rotulo_erro.text()
+    QTest.mouseClick(getattr(j, nome), Qt.LeftButton)   # o segundo clique aceita o valor mantido
+    assert j.simulacao is not None and not j.rotulo_erro.isVisible()

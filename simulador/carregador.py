@@ -24,8 +24,8 @@ def carregar_algoritmos(pasta: Path) -> tuple[list[Algoritmo], list[str]]:
         if not encontrados:
             avisos.append(f"{arquivo.name} ignorado: nenhum algoritmo no arquivo.")
         for algoritmo in encontrados:
-            if not algoritmo.nome:
-                avisos.append(f"{arquivo.name}: {type(algoritmo).__name__} ignorado, sem nome.")
+            if not isinstance(algoritmo.nome, str) or not algoritmo.nome.strip():
+                avisos.append(f"{arquivo.name}: {type(algoritmo).__name__} ignorado, sem um nome em texto.")
             elif algoritmo.nome in [a.nome for a in algoritmos]:
                 avisos.append(f'{arquivo.name}: "{algoritmo.nome}" ignorado, nome repetido.')
             else:

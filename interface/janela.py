@@ -49,7 +49,7 @@ class Janela(QMainWindow):
         self.simulacao: Simulacao | None = None
         self.modo = Modo.CADASTRO
         self._avisos = list(avisos)
-        self._erro_edicao = ""
+        self._recusa_pendente = False
 
         self.modelo = ModeloTarefas(self)
         self.grafico = Grafico()
@@ -74,6 +74,7 @@ class Janela(QMainWindow):
         self._mudar_velocidade(self.velocidade.value())
         self._tarefas_alteradas()
         self._atualizar_tudo()
+        self.rotulo_avisos.setText("\n".join(self._avisos))
 
     # Montagem
 
@@ -94,7 +95,12 @@ class Janela(QMainWindow):
         self.rotulo_utilizacao = QLabel()
         self.rotulo_veredito = QLabel()
         self.rotulo_avisos = QLabel()
-        for rotulo in (self.rotulo_utilizacao, self.rotulo_veredito, self.rotulo_avisos):
+        self.rotulo_erro = QLabel()
+        self.rotulo_erro.setStyleSheet(VERMELHO)
+        self.rotulo_erro.hide()
+        for rotulo in (
+            self.rotulo_utilizacao, self.rotulo_veredito, self.rotulo_avisos, self.rotulo_erro,
+        ):
             rotulo.setTextFormat(Qt.PlainText)
             rotulo.setWordWrap(True)
 
@@ -121,6 +127,7 @@ class Janela(QMainWindow):
         grupo_tarefas = QGroupBox("Tarefas")
         coluna = QVBoxLayout(grupo_tarefas)
         coluna.addWidget(self.tabela)
+        coluna.addWidget(self.rotulo_erro)
         coluna.addLayout(self._linha(self.botao_adicionar, self.botao_remover))
 
         esquerda = QWidget()
@@ -171,38 +178,53 @@ class Janela(QMainWindow):
         self.tabela.selectRow(self.modelo.rowCount() - 1)
 
     def _tarefas_alteradas(self) -> None:
-        self._erro_edicao = ""
+        self._limpar_erro()
         u = utilizacao(self.modelo.tarefas())
         excesso = " (acima de 100%)" if u > 1 else ""
         self.rotulo_utilizacao.setText(f"Utilização: {formatar_utilizacao(u)}{excesso}")
-        self._atualizar_avisos()
         self._atualizar_controles()
 
     def _mostrar_erro(self, mensagem: str) -> None:
-        self._erro_edicao = mensagem
-        self._atualizar_avisos()
+        self._recusa_pendente = True
+        self.rotulo_erro.setText(f"{mensagem} O valor anterior foi mantido.")
+        self.rotulo_erro.show()
+
+    def _limpar_erro(self) -> None:
+        self._recusa_pendente = False
+        self.rotulo_erro.hide()
 
     def _mudar_velocidade(self, unidades: int) -> None:
         self.rotulo_velocidade.setText(f"Velocidade: {unidades} por segundo")
         self._relogio_animacao.setInterval(1000 // unidades)
 
-    def _criar_se_preciso(self) -> None:
+    def _preparar(self) -> bool:
+        """Cria a simulação, se preciso. Devolve False se ela não deve começar agora.
+
+        Clicar em um botão fecha a célula em edição. Se o valor for recusado,
+        esse mesmo clique não pode simular o valor antigo: o usuário leria o
+        veredito como se fosse do valor que digitou.
+        """
         if self.simulacao is None:
+            if self._recusa_pendente:
+                self._recusa_pendente = False
+                return False
+            self._limpar_erro()
             self.simulacao = Simulacao(self.modelo.tarefas(), self.lista_algoritmos.currentData())
             self.grafico.mostrar(self.simulacao)
+        return True
 
     def _alternar_animacao(self) -> None:
-        self._criar_se_preciso()
-        self._mudar_modo(Modo.PAUSADA if self.modo is Modo.ANIMANDO else Modo.ANIMANDO)
+        if self._preparar():
+            self._mudar_modo(Modo.PAUSADA if self.modo is Modo.ANIMANDO else Modo.ANIMANDO)
 
     def _alternar_calculo(self) -> None:
-        self._criar_se_preciso()
-        self._mudar_modo(Modo.PAUSADA if self.modo is Modo.CALCULANDO else Modo.CALCULANDO)
+        if self._preparar():
+            self._mudar_modo(Modo.PAUSADA if self.modo is Modo.CALCULANDO else Modo.CALCULANDO)
 
     def _dar_passo(self) -> None:
-        self._criar_se_preciso()
-        self.simulacao.passo()
-        self._mudar_modo(Modo.PAUSADA)
+        if self._preparar():
+            self.simulacao.passo()
+            self._mudar_modo(Modo.PAUSADA)
 
     def _reiniciar(self) -> None:
         self.simulacao = None
@@ -223,6 +245,9 @@ class Janela(QMainWindow):
         """Entra no modo pedido, ou em ENCERRADA se a simulação já terminou."""
         if self.simulacao and self.simulacao.estado is not Estado.EM_ANDAMENTO:
             modo = Modo.ENCERRADA
+            # Ao desligar o botão em foco, o Qt focaria Reiniciar, e mais um
+            # Espaço apagaria o resultado.
+            self.grafico.setFocus()
         self.modo = modo
         for relogio, modo_ativo in (
             (self._relogio_animacao, Modo.ANIMANDO), (self._relogio_calculo, Modo.CALCULANDO),
@@ -286,6 +311,3 @@ class Janela(QMainWindow):
             texto = f"SEM VEREDITO\n{s.erro}"
         self.rotulo_veredito.setStyleSheet(estilo)
         self.rotulo_veredito.setText(texto)
-
-    def _atualizar_avisos(self) -> None:
-        self.rotulo_avisos.setText("\n".join(filter(None, [self._erro_edicao, *self._avisos])))
