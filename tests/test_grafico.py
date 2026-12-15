@@ -46,3 +46,11 @@ def test_desenha_vazio_e_com_perda(app):
     g.grab()
     g.mostrar(nova(5, (1, 4), (2, 5), (3, 10, 5)))
     g.grab()
+
+def test_rolagem_comeca_no_historico_guardado(app):
+    g = Grafico()
+    g.resize(400, 300)
+    s = nova(60, (1, 4), (97, 101))
+    s.inicio_historico = 20
+    g.mostrar(s)
+    assert g.horizontalScrollBar().minimum() == 20

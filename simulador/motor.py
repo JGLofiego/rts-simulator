@@ -7,6 +7,10 @@ from simulador.algoritmo import Algoritmo
 from simulador.modelo import Job, Tarefa, hiperperiodo
 
 
+# Sem limite, um hiperperíodo enorme esgotaria a memória.
+LIMITE_TRECHOS = 200_000
+
+
 class Estado(Enum):
     EM_ANDAMENTO = auto()
     ESCALONAVEL = auto()
@@ -22,7 +26,7 @@ class Perda:
     restante: int
 
 
-@dataclass
+@dataclass(slots=True)
 class Trecho:
     """Execução contínua de um job, de `inicio` até `fim`."""
 
@@ -45,6 +49,7 @@ class Simulacao:
         self.perdas: list[Perda] = []
         self.erro: str | None = None
         self.trechos: list[Trecho] = []
+        self.inicio_historico = 0
         self.escolhido: Job | None = None
         self.em_execucao: Job | None = None
         # Como D <= T, cada tarefa tem no máximo um job pendente.
@@ -141,3 +146,6 @@ class Simulacao:
             ultimo.fim += 1
         else:
             self.trechos.append(Trecho(indice, numero, self.tempo, self.tempo + 1))
+            if len(self.trechos) > LIMITE_TRECHOS:
+                del self.trechos[: len(self.trechos) // 2]
+                self.inicio_historico = self.trechos[0].inicio

@@ -83,3 +83,10 @@ def test_algoritmo_sempre_ocioso():
 def test_algoritmo_com_falha(f):
     s = rodar([(1, 4)], alg(f))
     assert s.estado is Estado.ERRO and "Teste" in s.erro
+
+def test_historico_longo_descarta_o_comeco(monkeypatch):
+    monkeypatch.setattr("simulador.motor.LIMITE_TRECHOS", 4)
+    s = rodar([(1, 4), (2, 5), (3, 10)])
+    assert s.estado is Estado.ESCALONAVEL and s.tempo == 20
+    assert len(s.trechos) <= 4
+    assert s.inicio_historico == s.trechos[0].inicio > 0

@@ -84,8 +84,10 @@ class Grafico(QAbstractScrollArea):
     def _ajustar_barras(self) -> None:
         s = self._simulacao
         cabem = self._unidades_na_tela()
+        ultimo = max(0, s.tempo + 1 - cabem) if s else 0
         self.horizontalScrollBar().setPageStep(cabem)
-        self.horizontalScrollBar().setRange(0, max(0, s.tempo + 1 - cabem) if s else 0)
+        self.horizontalScrollBar().setRange(
+            min(s.inicio_historico, ultimo) if s else 0, ultimo)
         altura = MARGEM_TOPO + len(s.tarefas) * LINHA if s else 0
         self.verticalScrollBar().setPageStep(max(1, self._area_das_linhas()))
         self.verticalScrollBar().setSingleStep(LINHA)
