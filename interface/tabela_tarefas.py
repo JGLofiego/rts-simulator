@@ -45,6 +45,16 @@ class ModeloTarefas(QAbstractTableModel):
         self.endInsertRows()
         self.alteradas.emit()
 
+    def substituir(self, tarefas: list[Tarefa]) -> None:
+        """Troca todas as tarefas. O deadline de cada uma volta a acompanhar o período."""
+        if self.travado:
+            return
+        self.beginResetModel()
+        self._tarefas = list(tarefas)
+        self._deadline_editado = [False] * len(tarefas)
+        self.endResetModel()
+        self.alteradas.emit()
+
     def remover(self, linha: int) -> None:
         if self.travado or not 0 <= linha < len(self._tarefas):
             return

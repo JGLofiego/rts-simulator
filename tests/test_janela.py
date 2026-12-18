@@ -138,3 +138,29 @@ def test_interface_permite_escolher_rm(app):
     esperar(lambda: j.modo is Modo.ENCERRADA)
     assert j.rotulo_veredito.text().startswith("NÃO ESCALONÁVEL por Rate Monotonic")
     assert "t = 7" in j.rotulo_veredito.text()
+
+def test_importar_arquivo_substitui_as_tarefas(app, tmp_path):
+    arquivo = tmp_path / "conjunto.txt"
+    arquivo.write_text("2 5\n4 7\n")
+    j = criar(BOM)
+    assert j.importar(str(arquivo))
+    assert [(t.execucao, t.periodo, t.deadline, t.primeira_chegada) for t in j.modelo.tarefas()] == [
+        (2, 5, 5, 0), (4, 7, 7, 0)]
+    assert "97,1%" in j.rotulo_utilizacao.text() and j.botao_iniciar.isEnabled()
+
+def test_importar_arquivo_invalido_mantem_as_tarefas(app, tmp_path):
+    arquivo = tmp_path / "ruim.txt"
+    arquivo.write_text("2 5\nx 7\n")
+    j = criar(BOM)
+    j.show()
+    assert not j.importar(str(arquivo))
+    assert len(j.modelo.tarefas()) == 3
+    assert j.rotulo_erro.isVisible() and "linha 2" in j.rotulo_erro.text().lower()
+    j.botao_resultado.click()   # o erro de importação não segura o próximo clique
+    assert j.simulacao is not None
+
+def test_importar_so_no_cadastro(app):
+    j = criar(BOM)
+    assert j.botao_importar.isEnabled()
+    j.botao_passo.click()
+    assert not j.botao_importar.isEnabled()

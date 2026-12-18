@@ -1,0 +1,4 @@
+# Uma tarefa por linha: C T (D = T e O = 0)
+# O EDF escalona este conjunto; o Rate Monotonic perde o deadline de T2 em t = 7.
+2 5
+4 7

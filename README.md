@@ -20,6 +20,18 @@ No Ubuntu, o PyQt5 também pode ser instalado com `sudo apt install python3-pyqt
 3. Use **Iniciar** para animar, **Passo** para avançar até o próximo evento ou **Ver resultado** para ir direto ao veredito.
 4. Para mudar tarefas ou algoritmo depois de começar, clique em **Reiniciar**.
 
+### Importar tarefas de um arquivo
+
+**Importar .txt** substitui as tarefas da tabela pelas de um arquivo de texto com uma tarefa por linha, no formato `C T`:
+
+```
+# comentários e linhas vazias são ignorados
+2 5
+4 7
+```
+
+O deadline fica igual ao período, a primeira chegada fica em 0 e os nomes seguem T1, T2... Se alguma linha estiver errada, nada é importado e a mensagem diz qual linha corrigir. O arquivo `exemplos/rm_vs_edf.txt` traz um conjunto que o EDF escalona e o Rate Monotonic não.
+
 ## Simulação por eventos discretos
 
 O relógio não é incrementado de unidade em unidade. Em cada passo, o motor calcula o menor instante entre a próxima chegada de qualquer tarefa, o deadline de um job pendente e a conclusão do job em execução (se houver). A CPU executa, ou permanece ociosa, durante todo esse intervalo. No novo instante, conclusões são contabilizadas antes das perdas de prazo e das novas chegadas; a escolha do próximo job pode provocar preempção.
