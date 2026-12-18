@@ -7,13 +7,14 @@ from time import perf_counter
 
 from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtWidgets import (
-    QAbstractItemView, QComboBox, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMainWindow,
+    QAbstractItemView, QComboBox, QFileDialog, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QMainWindow,
     QPushButton, QSlider, QTableView, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
 from interface.grafico import Grafico
 from interface.tabela_tarefas import ModeloTarefas
 from simulador.algoritmo import Algoritmo
+from simulador.importacao import ler_arquivo
 from simulador.modelo import utilizacao
 from simulador.motor import Estado, Simulacao
 
@@ -64,6 +65,7 @@ class Janela(QMainWindow):
         self.modelo.erro.connect(self._mostrar_erro)
         self.tabela.selectionModel().selectionChanged.connect(lambda *_: self._atualizar_controles())
         self.botao_adicionar.clicked.connect(self._adicionar)
+        self.botao_importar.clicked.connect(self._escolher_arquivo)
         self.botao_remover.clicked.connect(lambda: self.modelo.remover(self.tabela.currentIndex().row()))
         self.botao_iniciar.clicked.connect(self._alternar_animacao)
         self.botao_passo.clicked.connect(self._dar_passo)
@@ -86,6 +88,9 @@ class Janela(QMainWindow):
         self.tabela.verticalHeader().hide()
         self.botao_adicionar = QPushButton("Adicionar")
         self.botao_remover = QPushButton("Remover")
+        self.botao_importar = QPushButton("Importar .txt")
+        self.botao_importar.setToolTip(
+            "Substitui as tarefas pelas de um arquivo com uma tarefa por linha: C T")
 
         self.lista_algoritmos = QComboBox()
         for algoritmo in algoritmos:
@@ -129,7 +134,7 @@ class Janela(QMainWindow):
         coluna = QVBoxLayout(grupo_tarefas)
         coluna.addWidget(self.tabela)
         coluna.addWidget(self.rotulo_erro)
-        coluna.addLayout(self._linha(self.botao_adicionar, self.botao_remover))
+        coluna.addLayout(self._linha(self.botao_adicionar, self.botao_remover, self.botao_importar))
 
         esquerda = QWidget()
         esquerda.setFixedWidth(330)
@@ -178,6 +183,22 @@ class Janela(QMainWindow):
         self.modelo.adicionar()
         self.tabela.selectRow(self.modelo.rowCount() - 1)
 
+    def _escolher_arquivo(self) -> None:
+        caminho, _ = QFileDialog.getOpenFileName(
+            self, "Importar tarefas", "", "Arquivos de texto (*.txt);;Todos os arquivos (*)")
+        if caminho:
+            self.importar(caminho)
+
+    def importar(self, caminho: str) -> bool:
+        """Substitui as tarefas pelas do arquivo. Com erro, mantém as atuais e avisa."""
+        try:
+            tarefas = ler_arquivo(caminho)
+        except ValueError as e:
+            self._mostrar_erro(f"{e} Nada foi importado.", recusa=False)
+            return False
+        self.modelo.substituir(tarefas)
+        return True
+
     def _tarefas_alteradas(self) -> None:
         self._limpar_erro()
         u = utilizacao(self.modelo.tarefas())
@@ -185,9 +206,12 @@ class Janela(QMainWindow):
         self.rotulo_utilizacao.setText(f"Utilização: {formatar_utilizacao(u)}{excesso}")
         self._atualizar_controles()
 
-    def _mostrar_erro(self, mensagem: str) -> None:
-        self._recusa_pendente = True
-        self.rotulo_erro.setText(f"{mensagem} O valor anterior foi mantido.")
+    def _mostrar_erro(self, mensagem: str, recusa: bool = True) -> None:
+        """Mostra o erro. Se veio de uma edição recusada, segura o próximo clique de simular."""
+        if recusa:
+            self._recusa_pendente = True
+            mensagem += " O valor anterior foi mantido."
+        self.rotulo_erro.setText(mensagem)
         self.rotulo_erro.show()
 
     def _limpar_erro(self) -> None:
@@ -277,6 +301,7 @@ class Janela(QMainWindow):
         self.modelo.travado = not cadastro
         self.lista_algoritmos.setEnabled(cadastro and self.lista_algoritmos.count() > 0)
         self.botao_adicionar.setEnabled(cadastro)
+        self.botao_importar.setEnabled(cadastro)
         self.botao_remover.setEnabled(cadastro and self.tabela.selectionModel().hasSelection())
         self.botao_iniciar.setEnabled(parado or modo is Modo.ANIMANDO)
         self.botao_iniciar.setText(

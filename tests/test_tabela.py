@@ -45,3 +45,16 @@ def test_travado(m):
     m.remover(0)
     assert not editar(m, 0, 1, "2")
     assert campos(m.tarefas()[0]) == ("T1", 1, 5, 5, 0) and len(m.tarefas()) == 1
+
+def test_substituir_troca_todas_as_tarefas(m):
+    from simulador.modelo import Tarefa
+    m.adicionar()
+    m.substituir([Tarefa("T1", 2, 5), Tarefa("T2", 4, 7)])
+    assert [campos(t) for t in m.tarefas()] == [("T1", 2, 5, 5, 0), ("T2", 4, 7, 7, 0)]
+    assert editar(m, 1, 2, "9") and m.tarefas()[1].deadline == 9   # D continua acompanhando T
+
+def test_substituir_travado_nao_faz_nada(m):
+    from simulador.modelo import Tarefa
+    m.travado = True
+    m.substituir([Tarefa("X", 1, 2)])
+    assert [t.nome for t in m.tarefas()] == ["T1"]
