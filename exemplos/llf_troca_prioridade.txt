@@ -1,0 +1,5 @@
+# Uma tarefa por linha: C T (D = T e O = 0).
+# Em LLF, T1 comeca, T2 preempta em t = 4 sem nova chegada.
+# Os primeiros instantes de evento sao 0, 4, 5, 8 e 9.
+7 12
+1 9

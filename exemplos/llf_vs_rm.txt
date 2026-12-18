@@ -1,0 +1,5 @@
+# Uma tarefa por linha: C T (D = T e O = 0).
+# EDF e LLF escalonam; RM perde o deadline de T3 em t = 6.
+1 3
+2 4
+1 6

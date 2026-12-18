@@ -10,8 +10,9 @@ class Algoritmo(ABC):
 
     A escolha é feita nos eventos, não a cada unidade de tempo. Deve depender
     só dos argumentos e de diferenças de tempo, sem guardar estado próprio.
-    A prioridade não pode mudar entre eventos (como acontece no EDF e no RM).
-    Essas condições também sustentam o veredito por repetição de estado.
+    Se a escolha puder mudar antes da próxima chegada, conclusão ou deadline,
+    informe esse instante em `proximo_evento`. O motor continua avançando de
+    evento em evento. Essas condições sustentam o veredito por repetição de estado.
     """
 
     nome: str = ""
@@ -23,3 +24,11 @@ class Algoritmo(ABC):
         `prontos` nunca está vazia e segue a ordem de cadastro das tarefas.
         `em_execucao` é o job que executou no intervalo anterior e não terminou.
         """
+
+    def proximo_evento(self, prontos: list[Job], tempo: int, em_execucao: Job | None) -> int | None:
+        """Instante futuro em que a escolha muda sem chegadas ou conclusões.
+
+        Por padrão não há evento extra. O motor chama este método com o job
+        escolhido para o próximo intervalo e considera o menor evento.
+        """
+        return None
