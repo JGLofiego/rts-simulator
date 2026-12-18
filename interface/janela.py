@@ -106,6 +106,7 @@ class Janela(QMainWindow):
 
         self.botao_iniciar = QPushButton("Iniciar")
         self.botao_passo = QPushButton("Passo")
+        self.botao_passo.setToolTip("Avançar até o próximo evento")
         self.botao_reiniciar = QPushButton("Reiniciar")
         self.botao_resultado = QPushButton("Ver resultado")
         self.velocidade = QSlider(Qt.Horizontal)
@@ -193,9 +194,9 @@ class Janela(QMainWindow):
         self._recusa_pendente = False
         self.rotulo_erro.hide()
 
-    def _mudar_velocidade(self, unidades: int) -> None:
-        self.rotulo_velocidade.setText(f"Velocidade: {unidades} por segundo")
-        self._relogio_animacao.setInterval(1000 // unidades)
+    def _mudar_velocidade(self, eventos: int) -> None:
+        self.rotulo_velocidade.setText(f"Velocidade: {eventos} eventos/s")
+        self._relogio_animacao.setInterval(1000 // eventos)
 
     def _preparar(self) -> bool:
         """Cria a simulação, se preciso. Devolve False se ela não deve começar agora.
