@@ -1,4 +1,4 @@
-"""Motor da simulação: avança uma unidade de tempo por vez e dá o veredito."""
+"""Motor da simulação: avança diretamente entre eventos e dá o veredito."""
 
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -65,20 +65,45 @@ class Simulacao:
         return [job for job in self._pendentes if job is not None]
 
     def passo(self) -> None:
-        """Executa o job escolhido por uma unidade e prepara o instante seguinte."""
+        """Executa até o próximo evento, sem visitar os instantes intermediários."""
         if self.estado is not Estado.EM_ANDAMENTO:
             return
+
+        proximo = self._proximo_evento()
+        duracao = proximo - self.tempo
         job = self.escolhido
         if job is not None:
             indice = self._pendentes.index(job)
-            job._restante -= 1
-            self._registrar(indice, job.numero)
+            job._restante -= duracao
+            self._registrar(indice, job.numero, proximo)
+            # Uma conclusão exatamente no deadline é válida. Removemos o job
+            # antes de verificar os prazos no novo instante.
             if job.restante == 0:
                 self._pendentes[indice] = None
                 job = None
         self.em_execucao = job
-        self.tempo += 1
+        self.tempo = proximo
         self._abrir_instante()
+
+    def _proximo_evento(self) -> int:
+        """Menor instante futuro de chegada, conclusão ou deadline pendente."""
+        chegadas = []
+        for tarefa in self.tarefas:
+            offset = tarefa.primeira_chegada
+            if self.tempo < offset:
+                chegadas.append(offset)
+            else:
+                numero = (self.tempo - offset) // tarefa.periodo + 1
+                chegadas.append(offset + numero * tarefa.periodo)
+
+        proximo = min(chegadas)
+        for job in self.prontos:
+            proximo = min(proximo, job.deadline_absoluto)
+        if self.escolhido is not None:
+            proximo = min(proximo, self.tempo + self.escolhido.restante)
+        # A preempção só ocorre se uma chegada ou outro evento mudar a escolha.
+        # EDF e RM não mudam a ordem de prioridade entre esses eventos.
+        return proximo
 
     def _abrir_instante(self) -> None:
         self.escolhido = None
@@ -140,12 +165,12 @@ class Simulacao:
         self.estado = Estado.ERRO
         self.erro = f"O algoritmo {self.algoritmo.nome} falhou em t = {self.tempo}: {motivo}"
 
-    def _registrar(self, indice: int, numero: int) -> None:
+    def _registrar(self, indice: int, numero: int, fim: int) -> None:
         ultimo = self.trechos[-1] if self.trechos else None
         if ultimo and (ultimo.indice_tarefa, ultimo.numero, ultimo.fim) == (indice, numero, self.tempo):
-            ultimo.fim += 1
+            ultimo.fim = fim
         else:
-            self.trechos.append(Trecho(indice, numero, self.tempo, self.tempo + 1))
+            self.trechos.append(Trecho(indice, numero, self.tempo, fim))
             if len(self.trechos) > LIMITE_TRECHOS:
                 del self.trechos[: len(self.trechos) // 2]
                 self.inicio_historico = self.trechos[0].inicio

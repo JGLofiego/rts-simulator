@@ -3,6 +3,7 @@ from PyQt5.QtCore import Qt
 from PyQt5.QtTest import QTest
 from PyQt5.QtWidgets import QApplication, QLineEdit
 from algoritmos.edf import EDF
+from algoritmos.rate_monotonic import RateMonotonic
 from interface.janela import Janela, Modo
 from simulador.algoritmo import Algoritmo
 
@@ -78,7 +79,7 @@ def test_hiperperiodo_enorme_pode_ser_interrompido(app):
     assert j.modo is Modo.PAUSADA and "Sem veredito" in j.rotulo_veredito.text()
     parado = j.simulacao.tempo
     j.botao_passo.click()
-    assert j.simulacao.tempo == parado + 1
+    assert j.simulacao.tempo > parado
 
 def test_falha_do_algoritmo(app):
     class Ruim(Algoritmo):
@@ -99,7 +100,7 @@ def test_espaco_depois_do_fim_nao_apaga_o_resultado(app):
     j.show()
     assert QTest.qWaitForWindowActive(j)
     j.botao_passo.setFocus()
-    for _ in range(6):   # a simulação termina no quarto passo
+    for _ in range(6):   # a simulação termina após os eventos de conclusão
         QTest.keyClick(QApplication.focusWidget(), Qt.Key_Space)
     assert j.modo is Modo.ENCERRADA
     assert j.rotulo_veredito.text().startswith("ESCALONÁVEL")
@@ -119,3 +120,21 @@ def test_edicao_recusada_ao_clicar_nao_inicia_a_simulacao(app, nome):
     assert j.rotulo_erro.isVisible() and "inteiro" in j.rotulo_erro.text()
     QTest.mouseClick(getattr(j, nome), Qt.LeftButton)   # o segundo clique aceita o valor mantido
     assert j.simulacao is not None and not j.rotulo_erro.isVisible()
+
+
+def test_passo_pula_intervalo_sem_eventos(app):
+    j = criar([(3, 10, 10)])
+    j.botao_passo.click()
+    assert j.simulacao.tempo == 3
+    j.botao_passo.click()
+    assert j.simulacao.tempo == 10
+    assert j.modo is Modo.ENCERRADA
+
+
+def test_interface_permite_escolher_rm(app):
+    j = criar([(2, 5, 5), (4, 7, 7)], [EDF(), RateMonotonic()])
+    j.lista_algoritmos.setCurrentText("Rate Monotonic")
+    j.botao_resultado.click()
+    esperar(lambda: j.modo is Modo.ENCERRADA)
+    assert j.rotulo_veredito.text().startswith("NÃO ESCALONÁVEL por Rate Monotonic")
+    assert "t = 7" in j.rotulo_veredito.text()

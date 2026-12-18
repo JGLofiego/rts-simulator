@@ -5,9 +5,10 @@ from simulador.motor import Estado, Simulacao
 
 RAIZ = Path(__file__).parent.parent
 
-def test_pasta_do_projeto_tem_edf():
+def test_pasta_do_projeto_tem_edf_e_rm():
     algoritmos, avisos = carregar_algoritmos(RAIZ / "algoritmos")
-    assert "EDF" in [a.nome for a in algoritmos] and avisos == []
+    assert {"EDF", "Rate Monotonic"} <= {a.nome for a in algoritmos}
+    assert avisos == []
 
 def test_arquivo_novo_funciona_sem_mudar_o_resto():
     (rm,), _ = carregar_algoritmos(RAIZ / "tests" / "algoritmos_exemplo")
