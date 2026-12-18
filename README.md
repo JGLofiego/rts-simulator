@@ -1,6 +1,6 @@
 # Simulador de escalonamento de tempo real
 
-Cadastre tarefas periódicas, veja o escalonamento acontecer em um processador e descubra se o conjunto é escalonável pelo algoritmo escolhido. Inclui EDF (Earliest Deadline First) e RM (Rate Monotonic), ambos preemptivos, e aceita outros algoritmos compatíveis.
+Cadastre tarefas periódicas, veja o escalonamento acontecer em um processador e descubra se o conjunto é escalonável pelo algoritmo escolhido. Inclui EDF (Earliest Deadline First), RM (Rate Monotonic) e LLF (Least Laxity First), todos preemptivos, e aceita outros algoritmos compatíveis.
 
 ## Instalar e executar
 
@@ -34,9 +34,11 @@ O deadline fica igual ao período, a primeira chegada fica em 0 e os nomes segue
 
 ## Simulação por eventos discretos
 
-O relógio não é incrementado de unidade em unidade. Em cada passo, o motor calcula o menor instante entre a próxima chegada de qualquer tarefa, o deadline de um job pendente e a conclusão do job em execução (se houver). A CPU executa, ou permanece ociosa, durante todo esse intervalo. No novo instante, conclusões são contabilizadas antes das perdas de prazo e das novas chegadas; a escolha do próximo job pode provocar preempção.
+O relógio não é incrementado de unidade em unidade. Em cada passo, o motor calcula o menor instante entre a próxima chegada de qualquer tarefa, o deadline de um job pendente, a conclusão do job em execução (se houver) e a próxima mudança de prioridade prevista pelo algoritmo. A CPU executa, ou permanece ociosa, durante todo esse intervalo. No novo instante, conclusões são contabilizadas antes das perdas de prazo e das novas chegadas; a escolha do próximo job pode provocar preempção.
 
-O EDF ordena os jobs pelo deadline absoluto; o RM atribui prioridade fixa pelo período da tarefa (menor período, maior prioridade). No empate de períodos, o RM usa a ordem de cadastro.
+O EDF ordena os jobs pelo deadline absoluto; o RM atribui prioridade fixa pelo período da tarefa (menor período, maior prioridade). No empate de períodos, o RM usa a ordem de cadastro. O LLF prioriza a menor folga, calculada por deadline absoluto menos o instante atual e a execução restante. Quando há empate de folga, mantém-se o job em execução se ele estiver entre os empatados; caso contrário, vale a ordem de cadastro.
+
+No LLF, a folga do job em execução fica constante e a dos jobs em espera diminui. Como o modelo usa tempos inteiros, a próxima troca acontece no primeiro instante em que a folga de um job em espera fica estritamente menor. Esse instante é calculado diretamente, sem percorrer unidades de tempo. Veja `exemplos/llf_troca_prioridade.txt` e `docs/least_laxity_first.md`.
 
 Exemplo para comparar: T1 com C=2, T=5, D=5 e T2 com C=4, T=7, D=7 (ambas com O=0). O EDF atende todos os deadlines; o RM perde o primeiro deadline de T2 em t=7, com uma unidade de execução restante.
 
@@ -74,7 +76,9 @@ Devolva um dos jobs de `prontos`, ou `None` para deixar a CPU ociosa. Cada job t
 
 Para um algoritmo não preemptivo, devolva `em_execucao` sempre que ele não for `None`.
 
-**Limite:** a escolha não pode depender de memória guardada entre chamadas, e a prioridade deve permanecer estável entre eventos. O veredito por repetição de estado depende dessas condições. Round Robin com quantum, por exemplo, exigiria novos eventos e ajustes no motor.
+Se a prioridade puder mudar antes de uma chegada, conclusão ou deadline, implemente também `proximo_evento(prontos, tempo, em_execucao)`. Esse método recebe o job escolhido para o próximo intervalo e deve devolver o instante inteiro futuro em que a escolha mudaria, ou `None` quando não houver evento extra. O LLF usa esse método; EDF e RM herdam o comportamento padrão (`None`).
+
+**Limite:** o algoritmo não pode depender de estado próprio guardado entre chamadas e deve informar qualquer mudança de escolha entre eventos. O veredito por repetição de estado depende dessas condições.
 
 Um arquivo com erro é ignorado, e o motivo aparece na janela.
 
@@ -85,8 +89,9 @@ python3 -m pip install pytest
 python3 -m pytest
 ```
 
-Para executar apenas os testes de eventos discretos e RM (sem PyQt5 ou pytest):
+Para executar os testes de eventos discretos, RM e LLF sem PyQt5 ou pytest:
 
 ```bash
 python3 -m unittest discover -s tests -p test_eventos.py
+python3 -m unittest discover -s tests -p test_least_laxity_first.py
 ```

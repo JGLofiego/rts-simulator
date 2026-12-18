@@ -69,7 +69,11 @@ class Simulacao:
         if self.estado is not Estado.EM_ANDAMENTO:
             return
 
-        proximo = self._proximo_evento()
+        try:
+            proximo = self._proximo_evento()
+        except Exception as e:
+            self._falhar(f"{type(e).__name__}: {e}")
+            return
         duracao = proximo - self.tempo
         job = self.escolhido
         if job is not None:
@@ -86,7 +90,7 @@ class Simulacao:
         self._abrir_instante()
 
     def _proximo_evento(self) -> int:
-        """Menor instante futuro de chegada, conclusão ou deadline pendente."""
+        """Menor instante futuro de chegada, conclusão, deadline ou troca de prioridade."""
         chegadas = []
         for tarefa in self.tarefas:
             offset = tarefa.primeira_chegada
@@ -101,8 +105,12 @@ class Simulacao:
             proximo = min(proximo, job.deadline_absoluto)
         if self.escolhido is not None:
             proximo = min(proximo, self.tempo + self.escolhido.restante)
-        # A preempção só ocorre se uma chegada ou outro evento mudar a escolha.
-        # EDF e RM não mudam a ordem de prioridade entre esses eventos.
+        # O LLF pode mudar de prioridade mesmo sem chegada ou conclusão.
+        evento_algoritmo = self.algoritmo.proximo_evento(self.prontos, self.tempo, self.escolhido)
+        if evento_algoritmo is not None:
+            if type(evento_algoritmo) is not int or evento_algoritmo <= self.tempo:
+                raise ValueError("o próximo evento do algoritmo deve ser um inteiro futuro.")
+            proximo = min(proximo, evento_algoritmo)
         return proximo
 
     def _abrir_instante(self) -> None:
